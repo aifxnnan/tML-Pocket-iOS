@@ -65,10 +65,13 @@ final class PocketEditorModel: ObservableObject {
     private var gesturing = false
     init(payload: PocketEditorPayload, events: PocketPanelEvents) {
         self.payload = payload; self.events = events
-        presets = payload.Presets.count == 4 ? payload.Presets : [payload.Controls, payload.Advanced, payload.Advanced, payload.Advanced]
-        activePreset = min(4, max(1, payload.ActivePreset))
-        controls = presets[activePreset - 1]
-        mode = "Custom \(activePreset)"
+        // Use locals: a @Published property cannot be read until every property is set.
+        let saved = payload.Presets.count == 4 ? payload.Presets : [payload.Controls, payload.Advanced, payload.Advanced, payload.Advanced]
+        let active = min(4, max(1, payload.ActivePreset))
+        presets = saved
+        activePreset = active
+        controls = saved[active - 1]
+        mode = "Custom \(active)"
     }
     var selected: PocketEditorControl? { controls.first { $0.Id == selection } }
     func checkpoint() { undo.append(controls); if undo.count > 80 { undo.removeFirst() }; redo.removeAll() }
@@ -81,21 +84,25 @@ final class PocketEditorModel: ObservableObject {
     func preset(_ name: String) {
         guard name == "Simple" || name == "Advanced" else { return }
         if mode.hasPrefix("Custom") { presets[activePreset - 1] = controls }
-        checkpoint(); mode = name; selection = nil; properties = false; browser = nil
+        clearHistory(); mode = name; selection = nil; properties = false; browser = nil
         controls = name == "Simple" ? payload.Simple : payload.Advanced
     }
     func selectCustom(_ index: Int) {
-        guard (1...4).contains(index) else { return }
+        guard (1...4).contains(index), mode != "Custom \(index)" else { return }
         if mode.hasPrefix("Custom") { presets[activePreset - 1] = controls }
-        checkpoint(); activePreset = index; controls = presets[index - 1]
+        clearHistory(); activePreset = index; controls = presets[index - 1]
         mode = "Custom \(index)"; selection = nil; properties = false; browser = nil
     }
     func copyTemplate(to index: Int) {
         guard (1...4).contains(index), mode == "Simple" || mode == "Advanced" else { return }
-        checkpoint(); presets[index - 1] = controls; activePreset = index
-        controls = presets[index - 1]; mode = "Custom \(index)"
+        // Undo after copying brings back what the slot held before.
+        let template = controls
+        clearHistory(); activePreset = index; controls = presets[index - 1]; mode = "Custom \(index)"
+        checkpoint(); controls = template; presets[index - 1] = template
         selection = nil; properties = false; browser = nil
     }
+    // Undo history belongs to one layout; keeping it would paste one slot into another.
+    private func clearHistory() { undo.removeAll(); redo.removeAll() }
     var canApply: Bool { mode.hasPrefix("Custom") }
     func reset() {
         checkpoint()
