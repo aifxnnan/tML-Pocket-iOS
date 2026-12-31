@@ -41,6 +41,8 @@ namespace MobileJoystick {
     }
     internal static class UiTextureAssets {
         internal static bool Available=>PocketUIBridge.SourceArtworkReady;
+        // iOS ships only the mobile (PE) control art, so use its sizing and sampling.
+        internal static bool UseMobileTextures=>Available;
         internal static bool HasAsset(string name)=>PocketUIBridge.SourceHasTextureAsset(name);
         internal static Terraria.GameContent.LegacyTextureRef Request(string name)=>new Terraria.GameContent.LegacyTextureRef(()=>PocketUIBridge.SourceTextureAsset(name));
         internal static string ReadText(string name)=>PocketUIBridge.SourceControlManifest;
