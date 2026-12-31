@@ -6,6 +6,13 @@ namespace MobileJoystick;
 
 internal static partial class MobileJoystickInput
 {
+	// Thumb offset from the pad centre, limited to the pad radius (as on Android).
+	internal static Microsoft.Xna.Framework.Vector2 StickOffset(Microsoft.Xna.Framework.Vector2 delta, float radius)
+	{
+		var offset = delta / radius;
+		return offset.LengthSquared() > 1f ? Microsoft.Xna.Framework.Vector2.Normalize(offset) : offset;
+	}
+
 	private static readonly MobileGrappleControl Grapple = new();
 	private static int grappleContactThisFrame = int.MinValue;
 	private static Vector2? pendingGrappleDirection;
