@@ -24,7 +24,7 @@
       "loaderVersions": [
         "2026.3.3.0"
       ],
-      "sha256": "7355917edc0cae7a7956af30cee67474c14a3ecccb85209afe187f741b7efbfe",
+      "sha256": "22d97ad4db5605a4b16e9639edd35ac129f3335703e2459445afdce73b9c86a6",
       "runtimePatch": "2026.3.3.0/runtime.json"
     }
   ]
