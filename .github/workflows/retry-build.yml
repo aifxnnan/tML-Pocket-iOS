@@ -1,0 +1,38 @@
+name: Retry build until a Mac is free
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/retry-build.yml']
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Re-run the build only when no Mac was assigned
+        run: |
+          sleep 60
+          tries=0
+          while [ "$SECONDS" -lt 20000 ]; do
+            run=$(gh api "repos/$GH_REPO/actions/workflows/preview-ipa.yml/runs?per_page=1" --jq '.workflow_runs[0] | "\(.id) \(.status) \(.conclusion)"') || { sleep 300; continue; }
+            read -r id status result <<< "$run"
+            if [ "$status" != completed ]; then sleep 300; continue; fi
+            if [ "$result" = success ]; then echo "Build succeeded. Download the IPA from its Artifacts."; exit 0; fi
+            steps=$(gh api "repos/$GH_REPO/actions/runs/$id/jobs" --jq '[.jobs[] | select(.name == "build") | .steps | length] | add // -1') || { sleep 300; continue; }
+            if [ "$steps" != 0 ]; then echo "The build failed for a different reason. Open run $id and check the error."; exit 1; fi
+            tries=$((tries + 1))
+            if [ "$tries" -gt 12 ]; then break; fi
+            echo "No Mac was free. Retry $tries."
+            gh run rerun "$id" --failed || echo "Could not re-run yet."
+            sleep 300
+          done
+          echo "Still no Mac. Start this workflow again later."
+          exit 1
